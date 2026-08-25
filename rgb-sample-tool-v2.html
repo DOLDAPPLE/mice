@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RGB 条块采样器</title>
+<style>
+  * {
+    box-sizing: border-box;
+  }
+
+  html,
+  body {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  body {
+    background: #f3f4f6;
+    color: #191b21;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+      "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    letter-spacing: 0;
+  }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 13px 20px;
+    background: #ffffff;
+    border-bottom: 1px solid #e2e4e9;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .brand-bars {
+    display: grid;
+    grid-template-columns: repeat(3, 6px);
+    align-items: end;
+    gap: 3px;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 auto;
+  }
+
+  .brand-bars i {
+    display: block;
+    width: 6px;
+    border-radius: 1px;
+  }
+
+  .brand-bars .r {
+    height: 24px;
+    background: #e5484d;
+  }
+
+  .brand-bars .g {
+    height: 16px;
+    background: #30a46c;
+  }
+
+  .brand-bars .b {
+    height: 9px;
+    background: #3e63dd;
+  }
+
+  h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .subtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: #6d727b;
+    white-space: nowrap;
+  }
+
+  .top-actions {
+    display: flex;
+    gap: 8px;
+    flex: 0 0 auto;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 120ms ease, border-color 120ms ease,
+      opacity 120ms ease, transform 120ms ease;
+    user-select: none;
+  }
+
+  .btn svg {
+    width: 15px;
+    height: 15px;
+    flex: 0 0 auto;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(1px);
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn.ghost {
+    background: #ffffff;
+    border-color: #d5d8de;
+    color: #262a31;
+  }
+
+  .btn.ghost:hover:not(:disabled) {
+    background: #f4f5f7;
+  }
+
+  .btn.primary {
+    background: #191b21;
+    color: #ffffff;
+  }
+
+  .btn.primary:hover:not(:disabled) {
+    background: #2b2e36;
+  }
+
+  .btn.accent {
+    background: #e5484d;
+    color: #ffffff;
+    width: 100%;
+  }
+
+  .btn.accent:hover:not(:disabled) {
+    background: #d6393e;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 16px;
+    width: 100%;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 16px;
+    align-items: start;
+  }
+
+  .canvas-area {
+    min-width: 0;
+  }
+
+  .dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: calc(100vh - 104px);
+    border: 2px dashed #c5cad2;
+    border-radius: 8px;
+    background: #ffffff;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .dropzone:hover,
+  .dropzone.dragover {
+    border-color: #e5484d;
+    background: #fff7f7;
+  }
+
+  .drop-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 58px;
+    height: 58px;
+    margin-bottom: 14px;
+    border-radius: 8px;
+    background: #f0f1f4;
+    color: #6d727b;
+  }
+
+  .drop-icon svg {
+    width: 26px;
+    height: 26px;
+  }
+
+  .drop-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .drop-sub {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #7a7f88;
+  }
+
+  .workspace {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .frame {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    background: #ffffff;
+    border: 1px solid #e2e4e9;
+    border-radius: 8px;
+  }
+
+  .frame figcaption {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #eef0f3;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .frame .meta {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    font-weight: 500;
+    color: #868b94;
+  }
+
+  .canvas-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 320px;
+    max-height: calc(100vh - 218px);
+    overflow: auto;
+    background: #eceef1;
+  }
+
+  .canvas-wrap img,
+  .canvas-wrap canvas {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    height: auto;
+    max-height: calc(100vh - 220px);
+    image-rendering: pixelated;
+  }
+
+  .controls {
+    position: sticky;
+    top: 76px;
+    max-height: calc(100vh - 92px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 16px;
+    background: #ffffff;
+    border: 1px solid #e2e4e9;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(23, 26, 33, 0.04);
+  }
+
+  .controls::-webkit-scrollbar {
+    width: 6px;
+  }
+
+  .controls::-webkit-scrollbar-thumb {
+    background: #d2d5db;
+    border-radius: 3px;
+  }
+
+  .control-group {
+    margin-bottom: 18px;
+  }
+
+  .control-label {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 9px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .control-label output {
+    font-size: 12px;
+    font-weight: 600;
+    color: #757b84;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 4px 0 12px;
+    padding-top: 14px;
+    border-top: 1px solid #eef0f3;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  .mini-btn {
+    height: 26px;
+    padding: 0 10px;
+    border: 1px solid #d5d8de;
+    border-radius: 5px;
+    background: #ffffff;
+    color: #3f444d;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .mini-btn:hover {
+    background: #f4f5f7;
+  }
+
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px 10px;
+    margin-bottom: 4px;
+  }
+
+  .control-group.compact {
+    margin-bottom: 0;
+  }
+
+  .control-label.compact-label {
+    margin-bottom: 7px;
+    font-size: 11px;
+  }
+
+  .control-label.compact-label output {
+    font-size: 11px;
+  }
+
+  input[type="range"] {
+    width: 100%;
+    height: 4px;
+    margin: 0;
+    accent-color: #e5484d;
+    cursor: pointer;
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    padding: 4px;
+    background: #eef0f3;
+    border-radius: 6px;
+  }
+
+  .segmented button {
+    height: 32px;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #5d626b;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .segmented button.active {
+    background: #ffffff;
+    color: #191b21;
+    box-shadow: 0 1px 2px rgba(23, 26, 33, 0.14);
+  }
+
+  .bar-preview {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    height: 30px;
+    margin-bottom: 18px;
+    border: 1px solid #e2e4e9;
+    border-radius: 5px;
+    overflow: hidden;
+    background: #17191f;
+  }
+
+  .bar-preview i {
+    display: block;
+    height: 100%;
+  }
+
+  .bar-preview .r {
+    background: #e5484d;
+  }
+
+  .bar-preview .g {
+    background: #30a46c;
+  }
+
+  .bar-preview .b {
+    background: #3e63dd;
+  }
+
+  .status {
+    min-height: 18px;
+    margin-top: 12px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #757b84;
+    text-align: center;
+  }
+
+  .drop-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(25, 27, 33, 0.72);
+    backdrop-filter: blur(3px);
+  }
+
+  .drop-overlay span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    max-width: 520px;
+    height: 180px;
+    border: 2px dashed #ffffff;
+    border-radius: 8px;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  @media (max-width: 960px) {
+    .layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .controls {
+      position: static;
+      order: -1;
+    }
+
+    .workspace {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .canvas-wrap {
+      min-height: 240px;
+      max-height: none;
+    }
+
+    .canvas-wrap img,
+    .canvas-wrap canvas {
+      max-height: none;
+    }
+
+    .dropzone {
+      min-height: 420px;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .topbar {
+      padding: 11px 14px;
+    }
+
+    .subtitle {
+      display: none;
+    }
+
+    .top-actions .btn span {
+      display: none;
+    }
+
+    .top-actions .btn {
+      width: 38px;
+      padding: 0;
+    }
+
+    .layout {
+      padding: 12px;
+      gap: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-bars" aria-hidden="true">
+        <i class="r"></i>
+        <i class="g"></i>
+        <i class="b"></i>
+      </span>
+      <div>
+        <h1>RGB 条块采样器</h1>
+        <p class="subtitle">模糊取样正方形 · 三色亮度条重绘</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="chooseBtn" class="btn ghost" type="button" aria-label="选择图片">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <path d="M17 8l-5-5-5 5"></path>
+          <path d="M12 3v12"></path>
+        </svg>
+        <span>选择图片</span>
+      </button>
+      <button id="downloadBtn" class="btn primary" type="button" disabled aria-label="下载 PNG">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+          <path d="M7 10l5 5 5-5"></path>
+          <path d="M12 15V3"></path>
+        </svg>
+        <span>下载 PNG</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="canvas-area">
+      <div id="emptyState" class="dropzone" role="button" tabindex="0" aria-label="上传图片">
+        <div class="drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <path d="M17 8l-5-5-5 5"></path>
+            <path d="M12 3v12"></path>
+          </svg>
+        </div>
+        <p class="drop-title">拖拽图片到此处</p>
+        <p class="drop-sub">或点击选择图片</p>
+      </div>
+
+      <div id="workspace" class="workspace hidden">
+        <figure class="frame">
+          <figcaption>
+            调色后原图
+            <span id="sourceInfo" class="meta"></span>
+          </figcaption>
+          <div class="canvas-wrap">
+            <canvas id="sourceCanvas" aria-label="调色后原图"></canvas>
+          </div>
+        </figure>
+        <figure class="frame">
+          <figcaption>
+            采样结果
+            <span id="outputInfo" class="meta"></span>
+          </figcaption>
+          <div class="canvas-wrap">
+            <canvas id="outputCanvas"></canvas>
+          </div>
+        </figure>
+      </div>
+    </section>
+
+    <aside class="controls" aria-label="处理参数">
+      <div class="bar-preview" aria-hidden="true">
+        <i class="r"></i>
+        <i class="g"></i>
+        <i class="b"></i>
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="sampleSize">
+          每行取样数
+          <output id="sampleSizeValue">48 格</output>
+        </label>
+        <input id="sampleSize" type="range" min="16" max="96" step="1" value="48">
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="gapSize">
+          黑色隔断
+          <output id="gapSizeValue">2 px</output>
+        </label>
+        <input id="gapSize" type="range" min="1" max="8" step="1" value="2">
+      </div>
+
+      <div class="control-group">
+        <label class="control-label" for="brightness">
+          色条亮度
+          <output id="brightnessValue">100%</output>
+        </label>
+        <input id="brightness" type="range" min="40" max="160" step="5" value="100">
+      </div>
+
+      <div class="control-group">
+        <span class="control-label">取样方式</span>
+        <div class="segmented" role="group" aria-label="取样方式">
+          <button id="modeAverage" class="active" type="button">区域平均</button>
+          <button id="modeCenter" type="button">中心像素</button>
+        </div>
+      </div>
+
+      <div class="section-head">
+        <span>原图调色</span>
+        <button id="resetColorBtn" class="mini-btn" type="button">重置</button>
+      </div>
+
+      <div class="color-grid">
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="redAdj">
+            红色
+            <output id="redValue">0</output>
+          </label>
+          <input id="redAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="greenAdj">
+            绿色
+            <output id="greenValue">0</output>
+          </label>
+          <input id="greenAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="blueAdj">
+            蓝色
+            <output id="blueValue">0</output>
+          </label>
+          <input id="blueAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="saturationAdj">
+            饱和度
+            <output id="saturationValue">0</output>
+          </label>
+          <input id="saturationAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="imageBrightnessAdj">
+            亮度
+            <output id="imageBrightnessValue">0</output>
+          </label>
+          <input id="imageBrightnessAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="contrastAdj">
+            对比度
+            <output id="contrastValue">0</output>
+          </label>
+          <input id="contrastAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="highlightsAdj">
+            高光
+            <output id="highlightsValue">0</output>
+          </label>
+          <input id="highlightsAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="control-group compact">
+          <label class="control-label compact-label" for="shadowsAdj">
+            阴影
+            <output id="shadowsValue">0</output>
+          </label>
+          <input id="shadowsAdj" type="range" min="-100" max="100" step="1" value="0">
+        </div>
+      </div>
+
+      <button id="processBtn" class="btn accent" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 2v6h-6"></path>
+          <path d="M3 12a9 9 0 0 1 15-6.7L21 8"></path>
+          <path d="M3 22v-6h6"></path>
+          <path d="M21 12a9 9 0 0 1-15 6.7L3 16"></path>
+        </svg>
+        重新处理
+      </button>
+
+      <div id="status" class="status">等待图片</div>
+    </aside>
+  </main>
+
+  <input id="fileInput" type="file" accept="image/*" hidden>
+
+  <div id="dropOverlay" class="drop-overlay hidden" aria-hidden="true">
+    <span>松开以载入图片</span>
+  </div>
+
+  <script>
+    (function () {
+      const fileInput = document.getElementById("fileInput");
+      const chooseBtn = document.getElementById("chooseBtn");
+      const emptyState = document.getElementById("emptyState");
+      const workspace = document.getElementById("workspace");
+      const sourceCanvas = document.getElementById("sourceCanvas");
+      const outputCanvas = document.getElementById("outputCanvas");
+      const outputInfo = document.getElementById("outputInfo");
+      const sourceInfo = document.getElementById("sourceInfo");
+      const processBtn = document.getElementById("processBtn");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const statusEl = document.getElementById("status");
+      const sampleSizeInput = document.getElementById("sampleSize");
+      const sampleSizeValue = document.getElementById("sampleSizeValue");
+      const gapSizeInput = document.getElementById("gapSize");
+      const gapSizeValue = document.getElementById("gapSizeValue");
+      const brightnessInput = document.getElementById("brightness");
+      const brightnessValue = document.getElementById("brightnessValue");
+      const modeAverageBtn = document.getElementById("modeAverage");
+      const modeCenterBtn = document.getElementById("modeCenter");
+      const resetColorBtn = document.getElementById("resetColorBtn");
+      const redAdjInput = document.getElementById("redAdj");
+      const greenAdjInput = document.getElementById("greenAdj");
+      const blueAdjInput = document.getElementById("blueAdj");
+      const saturationAdjInput = document.getElementById("saturationAdj");
+      const imageBrightnessAdjInput = document.getElementById("imageBrightnessAdj");
+      const contrastAdjInput = document.getElementById("contrastAdj");
+      const highlightsAdjInput = document.getElementById("highlightsAdj");
+      const shadowsAdjInput = document.getElementById("shadowsAdj");
+      const colorOutputs = {
+        red: document.getElementById("redValue"),
+        green: document.getElementById("greenValue"),
+        blue: document.getElementById("blueValue"),
+        saturation: document.getElementById("saturationValue"),
+        brightness: document.getElementById("imageBrightnessValue"),
+        contrast: document.getElementById("contrastValue"),
+        highlights: document.getElementById("highlightsValue"),
+        shadows: document.getElementById("shadowsValue")
+      };
+      const dropOverlay = document.getElementById("dropOverlay");
+
+      let sourceImage = null;
+      let fileName = "image";
+      let sampleMode = "average";
+      let processed = false;
+      let dragDepth = 0;
+      let renderTimer = null;
+
+      function clamp255(value) {
+        return Math.max(0, Math.min(255, Math.round(value)));
+      }
+
+      function signedValue(value) {
+        const number = Number(value);
+        return number > 0 ? "+" + number : String(number);
+      }
+
+      function showWorkspace() {
+        emptyState.classList.add("hidden");
+        workspace.classList.remove("hidden");
+        sourceInfo.textContent = sourceImage.naturalWidth + " × " + sourceImage.naturalHeight;
+      }
+
+      function adjustColors(sourceData) {
+        const adjusted = new Uint8ClampedArray(sourceData);
+        const redGain = 1 + Number(redAdjInput.value) / 100;
+        const greenGain = 1 + Number(greenAdjInput.value) / 100;
+        const blueGain = 1 + Number(blueAdjInput.value) / 100;
+        const brightnessOffset = Number(imageBrightnessAdjInput.value) * 2.55;
+        const contrastFactor = 1 + Number(contrastAdjInput.value) / 100;
+        const saturationFactor = 1 + Number(saturationAdjInput.value) / 100;
+        const highlightAmount = Number(highlightsAdjInput.value);
+        const shadowAmount = Number(shadowsAdjInput.value);
+
+        for (let i = 0; i < adjusted.length; i += 4) {
+          let red = adjusted[i] * redGain + brightnessOffset;
+          let green = adjusted[i + 1] * greenGain + brightnessOffset;
+          let blue = adjusted[i + 2] * blueGain + brightnessOffset;
+
+          red = (red - 128) * contrastFactor + 128;
+          green = (green - 128) * contrastFactor + 128;
+          blue = (blue - 128) * contrastFactor + 128;
+
+          const luma = red * 0.299 + green * 0.587 + blue * 0.114;
+          red = luma + (red - luma) * saturationFactor;
+          green = luma + (green - luma) * saturationFactor;
+          blue = luma + (blue - luma) * saturationFactor;
+
+          red += highlightAmount * (red / 255) + shadowAmount * (1 - red / 255);
+          green += highlightAmount * (green / 255) + shadowAmount * (1 - green / 255);
+          blue += highlightAmount * (blue / 255) + shadowAmount * (1 - blue / 255);
+
+          adjusted[i] = clamp255(red);
+          adjusted[i + 1] = clamp255(green);
+          adjusted[i + 2] = clamp255(blue);
+          adjusted[i + 3] = 255;
+        }
+
+        return adjusted;
+      }
+
+      function render() {
+        if (!sourceImage) {
+          return;
+        }
+
+        const columns = Number(sampleSizeInput.value);
+        const brightness = Number(brightnessInput.value) / 100;
+        const sourceWidth = sourceImage.naturalWidth;
+        const sourceHeight = sourceImage.naturalHeight;
+
+        const hiddenCanvas = document.createElement("canvas");
+        hiddenCanvas.width = sourceWidth;
+        hiddenCanvas.height = sourceHeight;
+        const hiddenCtx = hiddenCanvas.getContext("2d", { willReadFrequently: true });
+        hiddenCtx.drawImage(sourceImage, 0, 0);
+        const sourceData = hiddenCtx.getImageData(0, 0, sourceWidth, sourceHeight).data;
+        const adjustedData = adjustColors(sourceData);
+
+        const effectiveColumns = Math.min(columns, Math.max(1, Math.floor(sourceWidth / 3)));
+        const blockSize = Math.max(3, Math.floor(sourceWidth / effectiveColumns));
+        const rows = Math.max(1, Math.floor(sourceHeight / blockSize));
+        const gap = Number(gapSizeInput.value);
+        const outputWidth = effectiveColumns * blockSize + Math.max(0, effectiveColumns - 1) * gap;
+        const outputHeight = rows * blockSize + Math.max(0, rows - 1) * gap;
+
+        outputCanvas.width = outputWidth;
+        outputCanvas.height = outputHeight;
+
+        const outputData = new Uint8ClampedArray(outputWidth * outputHeight * 4);
+        for (let i = 0; i < outputData.length; i += 4) {
+          outputData[i + 3] = 255;
+        }
+
+        const barOne = Math.max(1, Math.round(blockSize / 3));
+        const barTwo = Math.max(1, Math.round(blockSize / 3));
+
+        for (let row = 0; row < rows; row++) {
+          for (let col = 0; col < effectiveColumns; col++) {
+            let red;
+            let green;
+            let blue;
+
+            if (sampleMode === "center") {
+              const centerX = Math.min(
+                sourceWidth - 1,
+                col * blockSize + Math.floor(blockSize / 2)
+              );
+              const centerY = Math.min(
+                sourceHeight - 1,
+                row * blockSize + Math.floor(blockSize / 2)
+              );
+              const index = (centerY * sourceWidth + centerX) * 4;
+              red = adjustedData[index];
+              green = adjustedData[index + 1];
+              blue = adjustedData[index + 2];
+            } else {
+              let redSum = 0;
+              let greenSum = 0;
+              let blueSum = 0;
+              const originX = col * blockSize;
+              const originY = row * blockSize;
+              const maxDx = Math.min(blockSize, sourceWidth - originX);
+              const maxDy = Math.min(blockSize, sourceHeight - originY);
+
+              for (let dy = 0; dy < maxDy; dy++) {
+                const rowBase = ((originY + dy) * sourceWidth + originX) * 4;
+                for (let dx = 0; dx < maxDx; dx++) {
+                  const index = rowBase + dx * 4;
+                  redSum += adjustedData[index];
+                  greenSum += adjustedData[index + 1];
+                  blueSum += adjustedData[index + 2];
+                }
+              }
+
+              const pixelCount = maxDx * maxDy;
+              red = redSum / pixelCount;
+              green = greenSum / pixelCount;
+              blue = blueSum / pixelCount;
+            }
+
+            red = clamp255(red * brightness);
+            green = clamp255(green * brightness);
+            blue = clamp255(blue * brightness);
+
+            const outputX = col * (blockSize + gap);
+            const outputY = row * (blockSize + gap);
+
+            for (let dy = 0; dy < blockSize; dy++) {
+              let channel;
+              let value;
+
+              if (dy < barOne) {
+                channel = 0;
+                value = red;
+              } else if (dy < barOne + barTwo) {
+                channel = 1;
+                value = green;
+              } else {
+                channel = 2;
+                value = blue;
+              }
+
+              const rowBase = ((outputY + dy) * outputWidth + outputX) * 4;
+              for (let dx = 0; dx < blockSize; dx++) {
+                const index = rowBase + dx * 4;
+                outputData[index + channel] = value;
+                outputData[index + 3] = 255;
+              }
+            }
+          }
+        }
+
+        const outputCtx = outputCanvas.getContext("2d");
+        outputCtx.putImageData(new ImageData(outputData, outputWidth, outputHeight), 0, 0);
+
+        sourceCanvas.width = sourceWidth;
+        sourceCanvas.height = sourceHeight;
+        sourceCanvas.getContext("2d").putImageData(
+          new ImageData(adjustedData, sourceWidth, sourceHeight),
+          0,
+          0
+        );
+
+        outputInfo.textContent = outputWidth + " × " + outputHeight;
+        statusEl.textContent =
+          "已生成 " + effectiveColumns + " × " + rows + " 个取样块 · 黑色隔断 " + gap + "px";
+        processed = true;
+        downloadBtn.disabled = false;
+      }
+
+      function scheduleRender() {
+        clearTimeout(renderTimer);
+        renderTimer = setTimeout(render, 90);
+      }
+
+      function loadFile(file) {
+        if (!file || !file.type.startsWith("image/")) {
+          statusEl.textContent = "请选择图片文件";
+          return;
+        }
+
+        const url = URL.createObjectURL(file);
+        const image = new Image();
+        image.onload = function () {
+          sourceImage = image;
+          fileName = file.name || "image";
+          showWorkspace();
+          statusEl.textContent = "处理中…";
+          setTimeout(render, 30);
+        };
+        image.onerror = function () {
+          URL.revokeObjectURL(url);
+          statusEl.textContent = "图片读取失败";
+        };
+        image.src = url;
+      }
+
+      function openPicker() {
+        fileInput.click();
+      }
+
+      chooseBtn.addEventListener("click", openPicker);
+      emptyState.addEventListener("click", openPicker);
+      emptyState.addEventListener("keydown", function (event) {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openPicker();
+        }
+      });
+
+      fileInput.addEventListener("change", function (event) {
+        const file = event.target.files[0];
+        if (file) {
+          loadFile(file);
+        }
+        event.target.value = "";
+      });
+
+      document.addEventListener("dragenter", function (event) {
+        event.preventDefault();
+        if (Array.from(event.dataTransfer.types).includes("Files")) {
+          dragDepth += 1;
+          dropOverlay.classList.remove("hidden");
+        }
+      });
+
+      document.addEventListener("dragover", function (event) {
+        event.preventDefault();
+      });
+
+      document.addEventListener("dragleave", function () {
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          dropOverlay.classList.add("hidden");
+        }
+      });
+
+      document.addEventListener("drop", function (event) {
+        event.preventDefault();
+        dragDepth = 0;
+        dropOverlay.classList.add("hidden");
+        const file = Array.from(event.dataTransfer.files).find(function (item) {
+          return item.type.startsWith("image/");
+        });
+        if (file) {
+          loadFile(file);
+        }
+      });
+
+      document.addEventListener("paste", function (event) {
+        const items = event.clipboardData && event.clipboardData.items;
+        if (!items) {
+          return;
+        }
+        for (const item of items) {
+          if (item.type.startsWith("image/")) {
+            loadFile(item.getAsFile());
+            break;
+          }
+        }
+      });
+
+      sampleSizeInput.addEventListener("input", function () {
+        sampleSizeValue.textContent = sampleSizeInput.value + " 格";
+        scheduleRender();
+      });
+
+      gapSizeInput.addEventListener("input", function () {
+        gapSizeValue.textContent = gapSizeInput.value + " px";
+        scheduleRender();
+      });
+
+      brightnessInput.addEventListener("input", function () {
+        brightnessValue.textContent = brightnessInput.value + "%";
+        scheduleRender();
+      });
+
+      const colorControlList = [
+        [redAdjInput, colorOutputs.red],
+        [greenAdjInput, colorOutputs.green],
+        [blueAdjInput, colorOutputs.blue],
+        [saturationAdjInput, colorOutputs.saturation],
+        [imageBrightnessAdjInput, colorOutputs.brightness],
+        [contrastAdjInput, colorOutputs.contrast],
+        [highlightsAdjInput, colorOutputs.highlights],
+        [shadowsAdjInput, colorOutputs.shadows]
+      ];
+
+      colorControlList.forEach(function (pair) {
+        const input = pair[0];
+        const output = pair[1];
+        input.addEventListener("input", function () {
+          output.textContent = signedValue(input.value);
+          scheduleRender();
+        });
+      });
+
+      resetColorBtn.addEventListener("click", function () {
+        colorControlList.forEach(function (pair) {
+          const input = pair[0];
+          const output = pair[1];
+          input.value = 0;
+          output.textContent = "0";
+        });
+        scheduleRender();
+      });
+
+      modeAverageBtn.addEventListener("click", function () {
+        sampleMode = "average";
+        modeAverageBtn.classList.add("active");
+        modeCenterBtn.classList.remove("active");
+        scheduleRender();
+      });
+
+      modeCenterBtn.addEventListener("click", function () {
+        sampleMode = "center";
+        modeCenterBtn.classList.add("active");
+        modeAverageBtn.classList.remove("active");
+        scheduleRender();
+      });
+
+      processBtn.addEventListener("click", function () {
+        statusEl.textContent = "处理中…";
+        setTimeout(render, 30);
+      });
+
+      downloadBtn.addEventListener("click", function () {
+        if (!processed) {
+          return;
+        }
+
+        outputCanvas.toBlob(function (blob) {
+          const baseName = fileName.replace(/\.[^.]+$/, "") || "image";
+          const link = document.createElement("a");
+          link.href = URL.createObjectURL(blob);
+          link.download = baseName + "-rgb-sampled.png";
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(function () {
+            URL.revokeObjectURL(link.href);
+          }, 1000);
+        }, "image/png");
+      });
+    })();
+  </script>
+</body>
+</html>
